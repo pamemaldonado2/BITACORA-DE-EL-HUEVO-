@@ -5,10 +5,6 @@ from pathlib import Path
 from typing import Any
 
 import streamlit as st
-
-# ============================================================
-# CONSTANTES Y CONFIGURACIÓN
-# ============================================================
 NOMBRE_HUEVO = "LORD SEBAS"
 ARCHIVO_ACTIVIDADES = Path("actividades.json")
 CARPETA_EVIDENCIAS = Path("evidencias")
@@ -23,10 +19,6 @@ st.set_page_config(
 
 CARPETA_EVIDENCIAS.mkdir(exist_ok=True)
 
-
-# ============================================================
-# DATOS INICIALES
-# ============================================================
 ACTIVIDADES_INICIALES: list[dict[str, Any]] = [
     {
         "titulo": "Ayudante de cálculo",
@@ -119,9 +111,7 @@ def crear_arreglo_de_evidencias(actividades: list[dict[str, Any]]) -> array:
     return evidencias
 
 
-# ============================================================
-# COMPONENTES VISUALES
-# ============================================================
+
 def mostrar_encabezado() -> None:
     """Muestra el título principal de la bitácora."""
     st.markdown(
@@ -267,9 +257,7 @@ def mostrar_reflexion() -> None:
     )
 
 
-# ============================================================
-# APLICACIÓN PRINCIPAL
-# ============================================================
+
 def main() -> None:
     """Controla la navegación y presenta las secciones de la bitácora."""
     st.markdown(
