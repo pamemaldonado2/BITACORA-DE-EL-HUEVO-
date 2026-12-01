@@ -1,24 +1,38 @@
+"""Bitácora digital de LORD SEBAS.
+
+Aplicación desarrollada con Python y Streamlit. Permite registrar actividades,
+fechas y fotografías, y conservar la información en archivos locales.
+"""
+
 import json
+import uuid
 from array import array
 from datetime import date
 from pathlib import Path
 from typing import Any
 
 import streamlit as st
-NOMBRE_HUEVO = "LORD SEBAS"
-ARCHIVO_ACTIVIDADES = Path("actividades.json")
-CARPETA_EVIDENCIAS = Path("evidencias")
-COLOR_FONDO = "#FFF8F0"
-COLOR_TEXTO = "#493B36"
+
+# ============================================================
+# CONSTANTES Y CONFIGURACIÓN
+# ============================================================
+NOMBRE_HUEVO: str = "LORD SEBAS"
+ARCHIVO_ACTIVIDADES: Path = Path("actividades.json")
+CARPETA_EVIDENCIAS: Path = Path("evidencias")
+COLOR_FONDO: str = "#FFF8F0"
+COLOR_TEXTO: str = "#493B36"
+FORMATOS_FOTOGRAFIA: tuple[str, ...] = ("jpg", "jpeg", "png")
 
 st.set_page_config(
-    page_title="Bitácora de Lord Sebas",
+    page_title=f"Bitácora de {NOMBRE_HUEVO}",
     page_icon="🥚",
     layout="centered",
 )
+CARPETA_EVIDENCIAS.mkdir(parents=True, exist_ok=True)
 
-CARPETA_EVIDENCIAS.mkdir(exist_ok=True)
-
+# ============================================================
+# DATOS INICIALES
+# ============================================================
 ACTIVIDADES_INICIALES: list[dict[str, Any]] = [
     {
         "titulo": "Ayudante de cálculo",
@@ -28,15 +42,15 @@ ACTIVIDADES_INICIALES: list[dict[str, Any]] = [
         "confirmada": True,
     },
     {
-        "titulo": "Paseo con el perro de Pamela",
-        "descripcion": "Salió a pasear y acompañó a Pamela con su perro.",
+        "titulo": "Paseo con el hermano de Pamela",
+        "descripcion": "Lord Sebas fue a pasear con el hermano de Pamela.",
         "fecha": "",
         "evidencia": "",
         "confirmada": True,
     },
     {
         "titulo": "Salida con Luciana y Sebastián",
-        "descripcion": "Conoció lugares divertidos y compartió momentos con sus cuidadores.",
+        "descripcion": "Compartió momentos y conoció lugares divertidos con sus cuidadores.",
         "fecha": "",
         "evidencia": "",
         "confirmada": True,
@@ -50,21 +64,20 @@ ACTIVIDADES_INICIALES: list[dict[str, Any]] = [
     },
     {
         "titulo": "DJ de fin de semana",
-        "descripcion": "Según su personalidad, Lord Sebas disfruta la música y las salidas de fin de semana.",
+        "descripcion": "Lord Sebas disfrutó de la música y de las actividades del fin de semana.",
         "fecha": "",
         "evidencia": "",
         "confirmada": True,
     },
 ]
 
-
 # ============================================================
-# FUNCIONES DE DATOS
+# FUNCIONES PARA GESTIONAR DATOS
 # ============================================================
 def cargar_actividades() -> list[dict[str, Any]]:
-    """Lee las actividades guardadas o devuelve los datos iniciales."""
+    """Carga las actividades guardadas o devuelve las actividades iniciales."""
     if not ARCHIVO_ACTIVIDADES.exists():
-        return ACTIVIDADES_INICIALES.copy()
+        return [actividad.copy() for actividad in ACTIVIDADES_INICIALES]
 
     try:
         with ARCHIVO_ACTIVIDADES.open("r", encoding="utf-8") as archivo:
@@ -72,30 +85,45 @@ def cargar_actividades() -> list[dict[str, Any]]:
         if isinstance(datos, list):
             return datos
     except (OSError, json.JSONDecodeError):
-        st.warning("No se pudo leer el registro. Se mostrarán los datos iniciales.")
+        st.warning("No se pudo leer el registro. Se mostrarán las actividades iniciales.")
 
-    return ACTIVIDADES_INICIALES.copy()
-
-
-def guardar_actividades(actividades: list[dict[str, Any]]) -> None:
-    """Guarda la lista completa de actividades en un archivo JSON."""
-    with ARCHIVO_ACTIVIDADES.open("w", encoding="utf-8") as archivo:
-        json.dump(actividades, archivo, ensure_ascii=False, indent=4)
+    return [actividad.copy() for actividad in ACTIVIDADES_INICIALES]
 
 
-def guardar_fotografia(fotografia: Any, nombre: str) -> str:
-    """Guarda una fotografía y devuelve su ruta."""
+def guardar_actividades(actividades: list[dict[str, Any]]) -> bool:
+    """Guarda todas las actividades en el archivo JSON."""
+    try:
+        with ARCHIVO_ACTIVIDADES.open("w", encoding="utf-8") as archivo:
+            json.dump(actividades, archivo, ensure_ascii=False, indent=4)
+        return True
+    except OSError:
+        st.error("No se pudieron guardar las actividades. Comprueba los permisos de la carpeta.")
+        return False
+
+
+def guardar_fotografia(fotografia: Any) -> str:
+    """Guarda una fotografía con un nombre único y devuelve su ruta."""
     if fotografia is None:
         return ""
 
-    ruta_foto = CARPETA_EVIDENCIAS / nombre
-    ruta_foto.write_bytes(fotografia.getvalue())
-    return str(ruta_foto)
+    extension = Path(fotografia.name).suffix.lower()
+    if extension not in {".jpg", ".jpeg", ".png"}:
+        raise ValueError("El formato de la fotografía no está permitido.")
+
+    nombre_archivo = f"actividad_{uuid.uuid4().hex}{extension}"
+    ruta_fotografia = CARPETA_EVIDENCIAS / nombre_archivo
+
+    try:
+        ruta_fotografia.write_bytes(fotografia.getvalue())
+    except OSError as error:
+        raise OSError("No se pudo guardar la fotografía.") from error
+
+    return str(ruta_fotografia)
 
 
 def contar_actividades_confirmadas(actividades: list[dict[str, Any]]) -> int:
-    """Cuenta las actividades registradas como realizadas."""
-    total = 0
+    """Cuenta las actividades marcadas como realizadas."""
+    total: int = 0
     for actividad in actividades:
         if actividad.get("confirmada", False):
             total += 1
@@ -103,31 +131,26 @@ def contar_actividades_confirmadas(actividades: list[dict[str, Any]]) -> int:
 
 
 def crear_arreglo_de_evidencias(actividades: list[dict[str, Any]]) -> array:
-    """Crea un arreglo numérico con 1 si hay foto y 0 si no la hay."""
+    """Crea un arreglo numérico: 1 si hay fotografía y 0 si no la hay."""
     evidencias = array("i")
     for actividad in actividades:
-        tiene_foto = bool(actividad.get("evidencia"))
-        evidencias.append(1 if tiene_foto else 0)
+        tiene_fotografia: bool = bool(actividad.get("evidencia"))
+        evidencias.append(1 if tiene_fotografia else 0)
     return evidencias
 
-
-
+# ============================================================
+# COMPONENTES VISUALES
+# ============================================================
 def mostrar_encabezado() -> None:
-    """Muestra el título principal de la bitácora."""
+    """Muestra el encabezado principal de la bitácora."""
     st.markdown(
-        """
-        <div style="
-            background: linear-gradient(120deg, #F7D9C4, #FCEBDD);
-            padding: 28px 20px;
-            border-radius: 22px;
-            text-align: center;
-            border: 1px solid #F0CDB8;
-        ">
-            <div style="font-size: 48px;">🥚✨</div>
-            <h1 style="color:#493B36; margin:0;">LORD SEBAS</h1>
-            <p style="color:#765C52; margin:8px 0 0;">
-                Una pequeña vida, una gran aventura.
-            </p>
+        f"""
+        <div style="background:linear-gradient(120deg,#F7D9C4,#FCEBDD);
+                    padding:28px 20px;border-radius:22px;text-align:center;
+                    border:1px solid #F0CDB8;">
+            <div style="font-size:48px;">🥚✨</div>
+            <h1 style="color:{COLOR_TEXTO};margin:0;">{NOMBRE_HUEVO}</h1>
+            <p style="color:#765C52;margin:8px 0 0;">Una pequeña vida, una gran aventura.</p>
         </div>
         """,
         unsafe_allow_html=True,
@@ -138,70 +161,87 @@ def mostrar_personalidad() -> None:
     """Muestra la personalidad y los gustos de Lord Sebas."""
     st.subheader("🌟 Su personalidad")
     st.write(
-        "Lord Sebas es un huevito muy hiperactivo. Le encanta salir de joda "
-        "y convertirse en DJ los fines de semana. También es generoso e inteligente."
+        "Lord Sebas es un huevito muy hiperactivo. Le encanta salir y convertirse "
+        "en DJ los fines de semana. También es generoso e inteligente."
     )
     st.write(
-        "Ayudó a sus amigos a aprender cálculo, acompañó a Pamela a pasear "
-        "a su perro, salió a lugares divertidos con Luciana y Sebastián y "
-        "se entretuvo en las clases de programación."
+        "Ayudó a sus amigos a aprender cálculo, fue a pasear con el hermano de "
+        "Pamela y compartió actividades con sus cuidadores."
     )
     st.info("🥤 Bebida favorita: Jean (según su equipo).")
     st.info("🍲 Comida favorita: saice.")
-    st.caption(
-        "Está muy agradecido porque superó todas las pruebas y cuidados "
-        "que realizaron durante el proyecto."
-    )
+
+
+def mostrar_formulario_actividad(actividades: list[dict[str, Any]]) -> None:
+    """Permite añadir una actividad, su fecha y una fotografía opcional."""
+    st.subheader("➕ Añadir una actividad")
+    st.write("Completa los datos y presiona Guardar. Puedes añadir todas las actividades que necesites.")
+
+    with st.form("formulario_actividad", clear_on_submit=True):
+        titulo = st.text_input("Nombre de la actividad", placeholder="Ej. Paseo por el parque")
+        descripcion = st.text_area("Descripción", placeholder="¿Qué hicieron con Lord Sebas?")
+        fecha_actividad = st.date_input("Fecha de la actividad", value=date.today())
+        fotografia = st.file_uploader(
+            "Fotografía de evidencia (opcional)",
+            type=list(FORMATOS_FOTOGRAFIA),
+        )
+        enviada = st.form_submit_button("💾 Guardar actividad", use_container_width=True)
+
+    if enviada:
+        if not titulo.strip() or not descripcion.strip():
+            st.error("Completa el nombre y la descripción de la actividad.")
+            return
+
+        try:
+            ruta_fotografia = guardar_fotografia(fotografia)
+        except (OSError, ValueError) as error:
+            st.error(str(error))
+            return
+
+        nueva_actividad: dict[str, Any] = {
+            "titulo": titulo.strip(),
+            "descripcion": descripcion.strip(),
+            "fecha": fecha_actividad.isoformat(),
+            "evidencia": ruta_fotografia,
+            "confirmada": True,
+        }
+        actividades.append(nueva_actividad)
+
+        if guardar_actividades(actividades):
+            st.success("¡La actividad se guardó correctamente!")
+            st.rerun()
+
+
+def mostrar_lista_actividades(actividades: list[dict[str, Any]]) -> None:
+    """Muestra las actividades guardadas y sus fotografías."""
+    st.subheader("📸 Actividades registradas")
+    if not actividades:
+        st.info("Todavía no hay actividades. ¡Añade la primera!")
+        return
+
+    for numero, actividad in enumerate(actividades, start=1):
+        titulo = actividad.get("titulo", "Actividad sin título")
+        descripcion = actividad.get("descripcion", "Sin descripción")
+        estado = "Registrada" if actividad.get("confirmada", False) else "Por completar"
+
+        with st.expander(f"{numero}. {titulo} · {estado}"):
+            st.write(descripcion)
+            fecha_guardada = actividad.get("fecha", "")
+            if fecha_guardada:
+                st.caption(f"Fecha: {fecha_guardada}")
+
+            ruta_fotografia = actividad.get("evidencia", "")
+            if ruta_fotografia and Path(ruta_fotografia).is_file():
+                st.image(ruta_fotografia, use_container_width=True)
+            else:
+                st.caption("Esta actividad todavía no tiene fotografía.")
 
 
 def mostrar_actividades(actividades: list[dict[str, Any]]) -> None:
-    """Muestra el registro y el formulario para agregar actividades."""
-    st.subheader("📸 Sus actividades")
-    st.write("Aquí pueden registrar cada aventura y adjuntar su fotografía.")
-
-    for numero, actividad in enumerate(actividades, start=1):
-        estado = "Registrada" if actividad.get("confirmada", False) else "Por completar"
-        with st.expander(f"{numero}. {actividad['titulo']} · {estado}"):
-            st.write(actividad["descripcion"])
-            if actividad.get("fecha"):
-                st.caption(f"Fecha: {actividad['fecha']}")
-            ruta_foto = actividad.get("evidencia", "")
-            if ruta_foto and Path(ruta_foto).exists():
-                st.image(ruta_foto, use_container_width=True)
-            elif actividad.get("confirmada", False):
-                st.caption("Todavía falta adjuntar la fotografía de esta actividad.")
-
-    st.markdown("#### Agregar una nueva actividad")
-    with st.form("formulario_actividad", clear_on_submit=True):
-        titulo = st.text_input("Nombre de la actividad")
-        descripcion = st.text_area("¿Qué hicieron con Lord Sebas?")
-        fecha_actividad = st.date_input("Fecha", value=date.today())
-        fotografia = st.file_uploader(
-            "Fotografía de evidencia",
-            type=["jpg", "jpeg", "png"],
-        )
-        enviada = st.form_submit_button("Guardar actividad")
-
-        if enviada:
-            if not titulo.strip() or not descripcion.strip():
-                st.error("Completa el nombre y la descripción de la actividad.")
-            else:
-                nombre_foto = ""
-                if fotografia is not None:
-                    nombre_seguro = f"actividad_{len(actividades) + 1}_{fotografia.name}"
-                    nombre_foto = guardar_fotografia(fotografia, nombre_seguro)
-
-                nueva_actividad = {
-                    "titulo": titulo.strip(),
-                    "descripcion": descripcion.strip(),
-                    "fecha": fecha_actividad.isoformat(),
-                    "evidencia": nombre_foto,
-                    "confirmada": True,
-                }
-                actividades.append(nueva_actividad)
-                guardar_actividades(actividades)
-                st.success("¡La actividad se guardó en la bitácora!")
-                st.rerun()
+    """Organiza el formulario y la lista de actividades."""
+    mostrar_formulario_actividad(actividades)
+    st.divider()
+    mostrar_lista_actividades(actividades)
 
 
 def mostrar_experiencia() -> None:
@@ -212,29 +252,25 @@ def mostrar_experiencia() -> None:
         "Nos sacaba sonrisas, pero también nos enseñó a ser responsables."
     )
     st.write(
-        "Teníamos que estar pendientes de que no se cayera, cuidarlo y "
-        "tomarle fotografías durante las actividades. Fue una experiencia "
-        "bonita que compartimos como grupo."
+        "Teníamos que estar pendientes de que no se cayera, cuidarlo y tomarle "
+        "fotografías durante las actividades. Fue una experiencia bonita que compartimos como grupo."
     )
 
 
 def mostrar_cuidadores() -> None:
     """Muestra a las personas responsables del cuidado."""
     st.subheader("🫶 Sus cuidadores")
-    cuidadores = ["Sebastián", "Pamela", "Luciana"]
+    cuidadores: list[str] = ["Sebastián", "Pamela", "Luciana"]
     columnas = st.columns(len(cuidadores))
 
     for columna, cuidador in zip(columnas, cuidadores):
         with columna:
             st.markdown(
                 f"""
-                <div style="
-                    background:#FFF0E5; padding:18px 8px;
-                    border-radius:16px; text-align:center;
-                    border:1px solid #F2D7C6;
-                ">
+                <div style="background:#FFF0E5;padding:18px 8px;border-radius:16px;
+                            text-align:center;border:1px solid #F2D7C6;">
                     <div style="font-size:28px;">🧑‍🤝‍🧑</div>
-                    <b style="color:#493B36;">{cuidador}</b>
+                    <b style="color:{COLOR_TEXTO};">{cuidador}</b>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -246,65 +282,46 @@ def mostrar_reflexion() -> None:
     st.subheader("🌷 Nuestra reflexión")
     st.write(
         "Cuidar a Lord Sebas fue una experiencia sencilla, divertida y especial. "
-        "Aunque se trataba de cuidar un huevito, aprendimos que incluso una "
-        "pequeña responsabilidad requiere atención, compromiso y trabajo en equipo."
+        "Aunque se trataba de cuidar un huevito, aprendimos que incluso una pequeña "
+        "responsabilidad requiere atención, compromiso y trabajo en equipo."
     )
     st.write(
-        "Las fotografías y actividades nos permitieron guardar recuerdos "
-        "de los momentos que compartimos. Al final, Lord Sebas no solo fue "
-        "nuestro huevito: también fue una excusa para aprender, reír y "
-        "fortalecer nuestra amistad."
+        "Las fotografías y actividades nos permitieron guardar recuerdos de los "
+        "momentos que compartimos. Lord Sebas también fue una oportunidad para aprender, "
+        "reír y fortalecer nuestra amistad."
     )
 
-
-
+# ============================================================
+# APLICACIÓN PRINCIPAL
+# ============================================================
 def main() -> None:
-    """Controla la navegación y presenta las secciones de la bitácora."""
+    """Controla la navegación y muestra las secciones de la bitácora."""
     st.markdown(
-        f"""
-        <style>
-        .stApp {{ background-color: {COLOR_FONDO}; }}
-        h1, h2, h3, p, label {{ color: {COLOR_TEXTO}; }}
-        </style>
-        """,
+        f"<style>.stApp{{background-color:{COLOR_FONDO};}}"
+        f"h1,h2,h3,p,label{{color:{COLOR_TEXTO};}}</style>",
         unsafe_allow_html=True,
     )
-
     mostrar_encabezado()
     actividades = cargar_actividades()
 
-    st.write("")
     seccion = st.radio(
         "Explora la bitácora",
-        [
-            "Inicio",
-            "Personalidad",
-            "Actividades",
-            "Experiencia",
-            "Cuidadores",
-            "Reflexión",
-        ],
+        ["Inicio", "Personalidad", "Actividades", "Experiencia", "Cuidadores", "Reflexión"],
         horizontal=True,
         label_visibility="collapsed",
     )
 
     total_actividades = contar_actividades_confirmadas(actividades)
     arreglo_evidencias = crear_arreglo_de_evidencias(actividades)
-    total_fotos = sum(arreglo_evidencias)
+    total_fotografias = sum(arreglo_evidencias)
 
     if seccion == "Inicio":
         st.markdown("### ¡Bienvenidos a la bitácora de nuestro huevito!")
-        st.write(
-            "Durante casi dos meses, Sebastián, Pamela y Luciana "
-            "acompañaron a Lord Sebas en distintas actividades."
-        )
+        st.write("Aquí pueden registrar las aventuras de Sebastián, Pamela y Luciana con Lord Sebas.")
         primera, segunda = st.columns(2)
         primera.metric("Actividades registradas", total_actividades)
-        segunda.metric("Fotografías guardadas", total_fotos)
-        st.caption(
-            "Completen las actividades y agreguen sus fotografías para "
-            "tener más de 10 evidencias reales en la bitácora."
-        )
+        segunda.metric("Fotografías guardadas", total_fotografias)
+        st.caption("Entra en Actividades para añadir nuevos registros y fotografías.")
         st.success("Estado de Lord Sebas: ¡superó todas las pruebas!")
     elif seccion == "Personalidad":
         mostrar_personalidad()
