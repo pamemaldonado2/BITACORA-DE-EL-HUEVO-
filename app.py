@@ -236,6 +236,22 @@ def mostrar_lista_actividades(actividades: list[dict[str, Any]]) -> None:
             else:
                 st.caption("Esta actividad todavía no tiene fotografía.")
 
+    # Galería general: muestra las fotografías que se subieron a GitHub,
+    # aunque todavía no estén vinculadas a una actividad del archivo JSON.
+    fotografias_disponibles = sorted(
+        ruta for ruta in CARPETA_EVIDENCIAS.iterdir()
+        if ruta.is_file() and ruta.suffix.lower() in {".jpg", ".jpeg", ".png"}
+    )
+    st.divider()
+    st.subheader("🖼️ Galería de evidencias")
+    if fotografias_disponibles:
+        columnas = st.columns(2)
+        for indice, ruta in enumerate(fotografias_disponibles):
+            with columnas[indice % 2]:
+                st.image(str(ruta), caption=ruta.stem.replace("_", " "), use_container_width=True)
+    else:
+        st.info("Todavía no hay fotografías en la carpeta evidencias.")
+
 
 def mostrar_actividades(actividades: list[dict[str, Any]]) -> None:
     """Organiza el formulario y la lista de actividades."""
