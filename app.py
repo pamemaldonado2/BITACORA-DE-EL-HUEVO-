@@ -1,4 +1,4 @@
-"""Bitácora digital de LORD SEBAS.
+"Bitácora digital de LORD SEBAS.
 
 Aplicación desarrollada con Python y Streamlit. Permite registrar actividades,
 fechas y fotografías, y conservar la información en archivos locales.
